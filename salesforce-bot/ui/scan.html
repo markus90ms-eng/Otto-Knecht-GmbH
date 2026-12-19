@@ -53,6 +53,7 @@
     <div class="toolbar"><div id="summary">Noch keine Daten.</div><div class="actions"><button id="sc-csv">CSV-Export</button></div></div>
     <div id="status-msg" hidden></div>
     <div id="sc-warn"></div>
+    <details id="sc-plzbox" style="margin:6px 0"><summary><b>Welche PLZ sind schon im Bestand?</b> <span id="sc-plzsum" class="sub"></span></summary><div id="sc-plzlist" class="sub" style="line-height:1.9;margin-top:6px"></div></details>
     <div id="results"></div>
   </main>
 </div>
@@ -83,6 +84,7 @@
       (!cut || (r.letzter_kontakt ? r.letzter_kontakt < cut : r.keine_aktivitaet || (nodate && r.gelesen))));
     rows.sort((a, b) => (a.letzter_kontakt || "0000").localeCompare(b.letzter_kontakt || "0000") || a.plz.localeCompare(b.plz));
     sc.visible = rows;
+    (() => { const by = {}; for (const r of sc.rows) { const z = String(r.plz || "").slice(0, 3); if (z) { by[z] = by[z] || { n: 0, g: 0 }; by[z].n++; if (r.gelesen) by[z].g++; } } const keys = Object.keys(by).sort(); $("#sc-plzsum").textContent = keys.length ? `${keys.length} PLZ-Bereiche (3-stellig), ${sc.rows.length} Accounts` : "noch nichts"; $("#sc-plzlist").innerHTML = keys.map((z) => `<span style="display:inline-block;margin:0 10px 0 0"><b>${z}</b>: ${by[z].n} <span title="Kontaktdaten gelesen">(${by[z].g} gelesen)</span></span>`).join(""); })();
     $("#sc-warn").innerHTML = (sc.capped && sc.capped.length ? `<div class="sf-warn">Bei diesen PLZ gibt es evtl. <b>mehr Accounts als sichtbar</b> (Grenze der Trefferseite, meist 50): ${esc(sc.capped.slice(0, 40).map(k => { const p = k.split("|"); const z = p.pop(); return p.length ? z + " (" + p.join(", ") + ")" : z; }).join(", "))}${sc.capped.length > 40 ? " …" : ""}</div>` : "") + (sc.failed && sc.failed.length ? `<div class="sf-warn">Nicht lesbar (bitte nochmal auflisten): ${esc(sc.failed.slice(0, 40).join(", "))}</div>` : "");
     $("#summary").innerHTML = `<b>${rows.length}</b> Treffer · ${sc.rows.length} Accounts aufgelistet · ${sc.rows.filter((r) => r.gelesen).length} Kontaktdaten gelesen` + (() => { const ex = sc.rows.filter((r) => r.extras_gelesen), todo = sc.rows.filter((r) => r.gelesen && !r.extras_gelesen && (r.opps > 0 || r.kontakte > 0) && !r.sperre && !(r.sperre_status || "").trim()); const kn = ex.reduce((n, r) => n + (r.kontakte_liste || []).length, 0), on = ex.reduce((n, r) => n + (r.opps_liste || []).length, 0); return ` · Schritt 3: <b>${ex.length}</b> Accounts gelesen (${kn} Kontakte, ${on} Opportunities)` + (todo.length ? `, noch ${todo.length} Accounts mit Opp./Kontakten offen` : ""); })() + (sc.rows.length && !anyRead ? " · <i>Kontaktdaten noch nicht gelesen: alle aufgelisteten Accounts werden gezeigt</i>" : "");
     if (!sc.rows.length) { $("#results").innerHTML = `<div class="sf-empty"><h3>Noch nichts gescannt</h3><p>Links auf <b>1. Accounts auflisten</b> klicken. Danach <b>2. Kontaktdaten lesen</b>.</p></div>`; return; }
