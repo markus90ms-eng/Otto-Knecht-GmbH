@@ -72,3 +72,10 @@ Das neueste vergangene Datum daraus gilt als letzte Aktivität. Ausstehende und 
 3. Ergebnis filtern (Stadt/PLZ, letzter Kontakt älter als 3/6/12 Monate) und als CSV exportieren.
 Abbruch jederzeit mit "Stopp"; ein neuer Start macht dort weiter. Windows geht während des Laufs nicht in den Standby.
 Für die Nacht: Laptop ans Netz, Deckel offen lassen (oder in den Energieoptionen "Beim Zuklappen: nichts unternehmen"), Browser-Fenster des Bots nicht schließen.
+
+## Stand der Gebiete (von Markus gemeldet, 2026-12-19)
+
+- **Schon im Bestand:** 72 (u. a. Tübingen 72076, Nagold 72202), 75, 76 und weitere (zuletzt 704 vollständig mit Aufteilung bei 70435/70469/70499).
+- **Noch offen, bitte scannen:** `70`, `71`, `73`, `74`, `78`, `79`.
+- Vor jedem großen Lauf: neu bei Salesforce einloggen (`2_einloggen.bat`), `output/` aus dem alten Ordner mitnehmen.
+- Offene Ideen: Aktualisieren-Knopf pro Account, „Stand älter als X Tage" zuerst neu lesen, Schnellprüfung der PLZ-Anzahlen (nur Trefferzahl vergleichen), Schalter für Angaben in der Spalte „Kontakt", Doppelte/„Vorschau" bei Kontakten entfernen.
