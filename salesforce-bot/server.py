@@ -18,7 +18,7 @@ import scan
 import sf
 
 PORT = 8766
-VERSION = "2026-12-19-51 (PLZ-Übersicht auf der Scan-Seite)"
+VERSION = "2026-12-19-52 (bald frei: Filter und frei-ab-Datum)"
 PAGE = f"http://127.0.0.1:{PORT}/"
 LEADGEN_PAGE = "https://markus90ms-eng.github.io/Leadgenerator/#salesforce"
 UI_DIR = sf.BASE / "ui"
