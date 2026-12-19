@@ -8,7 +8,7 @@ Alles wird laufend in output/ gespeichert; ein Abbruch kostet nichts, ein neuer 
 """
 import json
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 import check
 import sf
@@ -423,6 +423,60 @@ def read_details(max_n, status_rx, log, stop, retry=False):
     return len(det)
 
 
+def read_extras(max_n, log, stop, only_free=True):
+    """Phase 3. Für Accounts mit Opportunities oder Kontakten die Einzelheiten lesen (freie und Stern-Accounts zuerst).
+    Nicht gesperrt, nicht mit offener Aufgabe. Schon gelesene werden übersprungen."""
+    acc = load(ACC_FILE, {"accounts": {}})["accounts"]
+    det = load(DET_FILE, {})
+    cut = (date.today() - timedelta(days=90)).isoformat()
+    todo = []
+    for k, d in det.items():
+        a = acc.get(k)
+        if not a or d.get("extras") or not a.get("url") or a.get("sperre") or (a.get("sperre_status") or "").strip():
+            continue
+        if not ((d.get("opps") or 0) > 0 or (d.get("kontakte") or 0) > 0):
+            continue
+        frei = (d.get("letzter_kontakt") or "9999") < cut or (not d.get("letzter_kontakt") and "0 Zeilen" in (d.get("hinweis") or ""))
+        if only_free and not frei:
+            continue
+        star = (d.get("opps") or 0) > 0 or (d.get("vg") or 0) > 0
+        todo.append((0 if (frei and star) else 1, k, a, d))
+    todo.sort(key=lambda x: x[0])
+    todo = todo[:max_n]
+    log(f"Opportunities und Kontakte werden gelesen: {len(todo)} Accounts.")
+    with sf.sync_playwright() as p:
+        browser, ctx = sf._session(p, False)
+        try:
+            for i, (_, key, a, d) in enumerate(todo, 1):
+                if stop.is_set():
+                    break
+                try:
+                    ex = check.read_extras(ctx, a["url"], d.get("opps"), d.get("kontakte"))
+                    ex["gelesen"] = datetime.now().isoformat(timespec="seconds")
+                    d["extras"] = ex
+                except sf.NeedLogin:
+                    raise
+                except Exception as e:
+                    d["extras_fehler"] = (str(e).strip().splitlines()[0][:160] if str(e).strip() else type(e).__name__)
+                    if "has been closed" in d["extras_fehler"]:
+                        try:
+                            browser.close()
+                        except Exception:
+                            pass
+                        browser, ctx = sf._session(p, False)
+                if i % 5 == 0 or i == len(todo):
+                    save(DET_FILE, det)
+                if i % 10 == 0:
+                    log(f"  {i}/{len(todo)} gelesen: {a['name'][:40]}")
+                if i % RESTART_EVERY == 0:
+                    browser.close()
+                    browser, ctx = sf._session(p, False)
+        finally:
+            save(DET_FILE, det)
+            browser.close()
+    return sum(1 for d in det.values() if d.get("extras"))
+
+
 def snapshot():
     """Für die Seite: Accounts mit Kontaktdaten (kompakt)."""
     data = load(ACC_FILE, {"accounts": {}, "done": []})
@@ -430,7 +484,7 @@ def snapshot():
     rows = []
     for k, a in data["accounts"].items():
         d = det.get(k, {})
-        rows.append({**a, "letzter_kontakt": d.get("letzter_kontakt", ""), "quelle": d.get("quelle", ""), "gelesen": bool(d), "quellen": d.get("quellen"), "opps": d.get("opps"), "vg": d.get("vg"), "kontakte": d.get("kontakte"), "offen": d.get("offen", []), "offen_blockt": d.get("offen_blockt"), "offen_kommentar": d.get("offen_kommentar", ""), "offen_hinweis": d.get("offen_hinweis", ""), "land_de": d.get("land_de"),
+        rows.append({**a, "letzter_kontakt": d.get("letzter_kontakt", ""), "quelle": d.get("quelle", ""), "gelesen": bool(d), "opps_liste": (d.get("extras") or {}).get("opps"), "kontakte_liste": (d.get("extras") or {}).get("kontakte"), "gebucht": (d.get("extras") or {}).get("gebucht"), "extras_gelesen": bool(d.get("extras")), "quellen": d.get("quellen"), "opps": d.get("opps"), "vg": d.get("vg"), "kontakte": d.get("kontakte"), "offen": d.get("offen", []), "offen_blockt": d.get("offen_blockt"), "offen_kommentar": d.get("offen_kommentar", ""), "offen_hinweis": d.get("offen_hinweis", ""), "land_de": d.get("land_de"),
                      "keine_aktivitaet": bool(d) and not d.get("letzter_kontakt") and not d.get("fehler") and (bool(d.get("keine_aktivitaet")) or "0 Zeilen" in (d.get("hinweis") or "")),
                      "fehler": d.get("fehler", "") or d.get("hinweis", "") if not d.get("letzter_kontakt") else "", "owner": d.get("owner", "")})
     return {"rows": rows, "geprueft_plz": data.get("done", []), "anzahl": len(rows), "gelesen": len(det), "capped": data.get("capped", []), "failed": data.get("failed", [])}

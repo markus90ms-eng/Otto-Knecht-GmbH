@@ -18,7 +18,7 @@ import scan
 import sf
 
 PORT = 8766
-VERSION = "2026-10-29-48 (abgelaufene Sitzung wird erkannt)"
+VERSION = "2026-12-19-49 (Opportunities und Kontakte lesen)"
 PAGE = f"http://127.0.0.1:{PORT}/"
 LEADGEN_PAGE = "https://markus90ms-eng.github.io/Leadgenerator/#salesforce"
 UI_DIR = sf.BASE / "ui"
@@ -77,10 +77,17 @@ def run_job(kind, days, headed, liste, leads=None):
                 log("Schritt 1 fertig. Schritt 2 (Kontaktdaten lesen) startet automatisch ...")
                 n2 = scan.read_details(leads["auto"]["max"], leads["auto"]["status"], log, stop_event)
                 msg += f" Kontaktdaten für {n2} Accounts gelesen." + (" (angehalten)" if stop_event.is_set() else "")
+                if not stop_event.is_set():
+                    log("Schritt 2 fertig. Schritt 3 (Opportunities und Kontakte der freien Accounts) startet automatisch ...")
+                    n3 = scan.read_extras(leads["auto"]["max"], log, stop_event, True)
+                    msg += f" Opportunities/Kontakte für {n3} Accounts gelesen." + (" (angehalten)" if stop_event.is_set() else "")
             job.update(state="done", message=msg)
         elif kind == "scan_details":
             n = scan.read_details(leads["max"], leads["status"], log, stop_event, retry=True)
             job.update(state="done", message=f"Kontaktdaten für {n} Accounts gelesen." + (" (angehalten)" if stop_event.is_set() else ""))
+        elif kind == "scan_extras":
+            n = scan.read_extras(leads["max"], log, stop_event, leads.get("only_free", True))
+            job.update(state="done", message=f"Opportunities und Kontakte für {n} Accounts gelesen." + (" (angehalten)" if stop_event.is_set() else ""))
         elif kind == "diagnose":
             diag.clear()
             diag.update(check.diagnose_search(leads[0]["name"], headed, log))
@@ -174,13 +181,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self._origin_ok():
             return self._send(403, {"error": "Origin nicht erlaubt"})
         url = urlparse(self.path)
-        if url.path not in ("/run", "/login", "/check", "/diagnose", "/scan/list", "/scan/details", "/stop"):
+        if url.path not in ("/run", "/login", "/check", "/diagnose", "/scan/list", "/scan/details", "/scan/extras", "/stop"):
             return self._send(404, {"error": "unbekannt"})
         leads = None
         if url.path == "/stop":
             stop_event.set()
             return self._send(200, {"stop": True})
-        if url.path in ("/scan/list", "/scan/details"):
+        if url.path in ("/scan/list", "/scan/details", "/scan/extras"):
             try:
                 length = min(int(self.headers.get("Content-Length", 0)), 100_000)
                 body = json.loads(self.rfile.read(length) or b"{}")
@@ -197,6 +204,8 @@ class Handler(BaseHTTPRequestHandler):
                         st = str(body.get("status") or "")[:80]
                         re.compile(st or ".")
                         leads["auto"] = {"max": max(1, min(int(body.get("max", 5000)), 50_000)), "status": st}
+                elif url.path == "/scan/extras":
+                    leads = {"max": max(1, min(int(body.get("max", 500)), 50_000)), "only_free": body.get("only_free", True) is not False}
                 else:
                     status = str(body.get("status") or "")[:80]
                     re.compile(status or ".")
@@ -224,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             if job["state"] == "running":
                 return self._send(409, {"error": "läuft bereits"})
-            kind = {"/login": "login", "/check": "check", "/diagnose": "diagnose", "/scan/list": "scan_list", "/scan/details": "scan_details"}.get(url.path, "liste")
+            kind = {"/login": "login", "/check": "check", "/diagnose": "diagnose", "/scan/list": "scan_list", "/scan/details": "scan_details", "/scan/extras": "scan_extras"}.get(url.path, "liste")
             days = max(1, min(int(q.get("days", ["90"])[0]), 3650))
             headed = q.get("headed", ["0"])[0] == "1"
             liste = q.get("liste", [""])[0].strip()

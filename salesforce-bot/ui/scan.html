@@ -31,6 +31,7 @@
       <input type="search" id="sc-max" value="5000">
       <p class="hint">Pro Account etwa 10 bis 30 Sekunden. Gesperrte Accounts und Auslandsadressen werden übersprungen. Mit einem Wort (z. B. Lead) kannst du auf einen Status eingrenzen.</p>
       <button class="primary" id="sc-det">2. Kontaktdaten lesen</button>
+      <button class="primary" id="sc-ext" title="Opportunities (Phase, Betrag, gebucht?) und Kontakte (Name, Funktion, Telefon, E-Mail) der freien Accounts lesen">3. Opportunities &amp; Kontakte lesen</button>
       <button id="sc-stop" style="width:100%;margin-top:8px">Stopp (speichert und beendet)</button>
     </section>
     <section>
@@ -63,6 +64,14 @@
   const defaultPrefixes = () => { const a = []; for (let i = 700; i <= 799; i++) a.push(i); for (let i = 880; i <= 899; i++) a.push(i); return a.join(" "); };
   $("#sc-prefixes").value = defaultPrefixes();
 
+  function extrasHtml(r) {
+    const o = r.opps_liste || [], k = r.kontakte_liste || [];
+    if (!r.extras_gelesen) return r.opps || r.kontakte ? `<span class="sub">${r.opps || 0} Opp. · ${r.kontakte || 0} Kont. (noch nicht gelesen)</span>` : "";
+    const ol = o.map((x) => `${esc(x.name)} · ${esc(x.phase)} · ${esc(x.betrag)} · ${esc(x.abschluss)}${x.gewonnen ? " ✓" : ""}`).join("<br>");
+    const kl = k.map((x) => `${esc(x.name)}${x.funktion ? " (" + esc(x.funktion) + ")" : ""}${x.telefon ? " · ☎ " + esc(x.telefon) : ""}${x.email ? " · ✉ " + esc(x.email) : ""}`).join("<br>");
+    return `<details><summary>${o.length} Opp.${r.gebucht ? " · <b>gebucht</b>" : ""} · ${k.length} Kont.</summary><div class="sub">${ol ? "<b>Opportunities</b><br>" + ol : ""}${kl ? "<br><b>Kontakte</b><br>" + kl : ""}</div></details>`;
+  }
+
   function render() {
     const text = $("#sc-text").value.trim().toLowerCase().split(/[,;]+/).map((t) => t.trim()).filter(Boolean);
     // Solange noch keine Kontaktdaten gelesen sind, wären die Filter "gelesen" und "Kontakt älter als" immer leer: dann alle Accounts zeigen
@@ -77,11 +86,11 @@
     $("#sc-warn").innerHTML = (sc.capped && sc.capped.length ? `<div class="sf-warn">Bei diesen PLZ gibt es evtl. <b>mehr Accounts als sichtbar</b> (Grenze der Trefferseite, meist 50): ${esc(sc.capped.slice(0, 40).map(k => { const p = k.split("|"); const z = p.pop(); return p.length ? z + " (" + p.join(", ") + ")" : z; }).join(", "))}${sc.capped.length > 40 ? " …" : ""}</div>` : "") + (sc.failed && sc.failed.length ? `<div class="sf-warn">Nicht lesbar (bitte nochmal auflisten): ${esc(sc.failed.slice(0, 40).join(", "))}</div>` : "");
     $("#summary").innerHTML = `<b>${rows.length}</b> Treffer · ${sc.rows.length} Accounts aufgelistet · ${sc.rows.filter((r) => r.gelesen).length} Kontaktdaten gelesen` + (sc.rows.length && !anyRead ? " · <i>Kontaktdaten noch nicht gelesen: alle aufgelisteten Accounts werden gezeigt</i>" : "");
     if (!sc.rows.length) { $("#results").innerHTML = `<div class="sf-empty"><h3>Noch nichts gescannt</h3><p>Links auf <b>1. Accounts auflisten</b> klicken. Danach <b>2. Kontaktdaten lesen</b>.</p></div>`; return; }
-    $("#results").innerHTML = `<div class="table-wrap"><table><thead><tr><th>Firma</th><th>PLZ / Ort</th><th>Firmenstatus</th><th>Frei?</th><th>Letzter Kontakt</th><th>Inhaber</th><th></th></tr></thead><tbody>${
+    $("#results").innerHTML = `<div class="table-wrap"><table><thead><tr><th>Firma</th><th>PLZ / Ort</th><th>Firmenstatus</th><th>Frei?</th><th>Letzter Kontakt</th><th>Inhaber</th><th>Opportunities / Kontakte</th><th></th></tr></thead><tbody>${
       rows.slice(0, sc.limit).map((r) => `<tr><td class="name">${esc(r.name)}</td><td>${esc(r.plz)} ${esc(r.ort)}<div class="sub">${esc(r.strasse)}</div></td><td>${esc(r.status)}${r.sperre ? " · <b>Kontaktsperre</b>" : ""}</td>
         <td>${r.sperre || r.sperre_status ? "gesperrt" : r.offen && r.offen.length && r.offen_blockt !== false ? "offene Aufgabe " + esc(r.offen.join(", ")) : !r.gelesen ? "" : r.letzter_kontakt ? (r.letzter_kontakt < monthsAgo(3) ? '<b style="color:var(--good)">✓ frei' + (r.opps > 0 || r.vg > 0 ? " ★ " + (r.opps || 0) + " Opp. / " + (r.vg || 0) + " VG" : "") + '</b>' : "Kontakt &lt; 3 Monate") : r.keine_aktivitaet ? '<b style="color:var(--good)">✓ frei' + (r.opps > 0 || r.vg > 0 ? " ★ " + (r.opps || 0) + " Opp. / " + (r.vg || 0) + " VG" : "") + '</b>' : '<span class="sub">Datum fehlt</span>'}</td>
         <td>${r.letzter_kontakt ? "<b>" + esc(fmtDate(r.letzter_kontakt)) + "</b>" + (r.letzter_kontakt < monthsAgo(3) ? " ⏳" : "") + `<div class="sub">${esc(r.quelle)}</div>` : r.keine_aktivitaet ? "<b>ohne</b>" : r.gelesen ? `<span class="sub">kein Datum gefunden${r.fehler ? ": " + esc(r.fehler) : ""}</span>` : '<span class="sub">noch nicht gelesen</span>'}</td>
-        <td>${esc(r.owner)}</td><td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">öffnen</a>` : ""}</td></tr>`).join("")}</tbody></table></div>${rows.length > sc.limit ? `<p><button id="sc-more">Weitere 300 anzeigen (${rows.length - sc.limit} übrig)</button></p>` : ""}`;
+        <td>${esc(r.owner)}</td><td>${extrasHtml(r)}</td><td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">öffnen</a>` : ""}</td></tr>`).join("")}</tbody></table></div>${rows.length > sc.limit ? `<p><button id="sc-more">Weitere 300 anzeigen (${rows.length - sc.limit} übrig)</button></p>` : ""}`;
     const more = $("#sc-more"); if (more) more.onclick = () => { sc.limit += 300; render(); };
   }
   for (const id of ["#sc-text", "#sc-age", "#sc-nodate", "#sc-onlyread", "#sc-de"]) $(id).addEventListener("input", () => { sc.limit = 300; render(); });
@@ -108,6 +117,7 @@
     }
   }
   $("#sc-list").onclick = () => start("/scan/list", { prefixes: $("#sc-prefixes").value.split(/[\s,;]+/).filter(Boolean), city: $("#sc-city").value.trim(), status_mode: $("#sc-statusmode").value, auto_details: $("#sc-auto").checked, max: +$("#sc-max").value || 5000, status: $("#sc-status").value.trim() });
+  $("#sc-ext").onclick = () => start("/scan/extras", { max: +$("#sc-max").value || 500, only_free: true });
   $("#sc-det").onclick = () => start("/scan/details", { max: +$("#sc-max").value || 500, status: $("#sc-status").value.trim() });
   $("#sc-stop").onclick = async () => { try { await sfcCall("/stop", "POST"); $("#sc-info").textContent = "Stopp angefordert, der Bot speichert und beendet gleich."; } catch (e) { $("#sc-info").textContent = e.message; } };
   $("#sc-csv").onclick = () => {
@@ -115,7 +125,8 @@
     if (!rows.length) return message("Keine Daten zum Exportieren.");
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     rows.forEach((r) => { r.frei = r.sperre || r.sperre_status ? "gesperrt" : r.offen && r.offen.length && r.offen_blockt !== false ? "offene Aufgabe" : !r.gelesen ? "" : r.letzter_kontakt ? (r.letzter_kontakt < monthsAgo(3) ? (r.opps > 0 || r.vg > 0 ? "ja ★" : "ja") : "nein") : r.keine_aktivitaet ? (r.opps > 0 || r.vg > 0 ? "ja ★" : "ja") : "Datum fehlt"; r.letzter_kontakt = r.letzter_kontakt || (r.keine_aktivitaet ? "ohne" : ""); });
-    const cols = [["Firma", "name"], ["PLZ", "plz"], ["Ort", "ort"], ["Straße", "strasse"], ["Firmenstatus", "status"], ["Frei", "frei"], ["Letzter Kontakt", "letzter_kontakt"], ["Quelle", "quelle"], ["Inhaber", "owner"], ["VIS ID", "vis"], ["Link", "url"]];
+    rows.forEach((r) => { r.opps_txt = (r.opps_liste || []).map((x) => `${x.name} (${x.phase}, ${x.betrag}, ${x.abschluss})`).join(" | "); r.gebucht_txt = r.gebucht == null ? "" : r.gebucht ? "ja" : "nein"; r.kontakte_txt = (r.kontakte_liste || []).map((x) => [x.name, x.funktion, x.telefon, x.email].filter(Boolean).join(", ")).join(" | "); });
+    const cols = [["Firma", "name"], ["PLZ", "plz"], ["Ort", "ort"], ["Straße", "strasse"], ["Firmenstatus", "status"], ["Frei", "frei"], ["Letzter Kontakt", "letzter_kontakt"], ["Quelle", "quelle"], ["Inhaber", "owner"], ["Opportunities", "opps_txt"], ["Gebucht", "gebucht_txt"], ["Kontakte", "kontakte_txt"], ["VIS ID", "vis"], ["Link", "url"]];
     download(`salesforce_scan_${new Date().toISOString().slice(0, 10)}.csv`, "﻿" + [cols.map(([h]) => q(h)).join(";"), ...rows.map((r) => cols.map(([, k]) => q(r[k])).join(";"))].join("\r\n"), "text/csv;charset=utf-8");
   };
   sfcCall("/status").then(async (s) => { $("#ver").textContent = "Programmversion: " + (s.version || "alt"); await loadData(); $("#sc-log").textContent = (s.log || []).slice(-12).join("\n"); if (s.state === "running") { sc.running = true; poll(); } else $("#sc-info").textContent = s.state === "idle" ? "Es läuft gerade nichts." : (s.message || s.state); }).catch(() => { $("#sc-info").textContent = "Programm nicht erreichbar. Läuft Salesforce_starten.bat?"; });

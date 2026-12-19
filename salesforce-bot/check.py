@@ -465,6 +465,75 @@ def read_history_list(ctx, url):
     return (max(dates) if dates else ""), len(rows)
 
 
+RELATED_JS = "() => {" + sf.DEEP + """
+  const out = [];
+  for (const t of deepAll("table[role='grid']")) {
+    const heads = deepAll('thead th', t).map((h) => (h.getAttribute('title') || h.innerText || '').trim());
+    deepAll('tbody tr', t).forEach((tr) => {
+      const cells = [...tr.children];
+      const off = cells.length - heads.length;
+      const o = {};
+      heads.forEach((h, i) => { const c = cells[i + off]; if (c && h) o[h] = (c.innerText || '').replace(/\\s+/g, ' ').trim(); });
+      const a = deepAll("a[href*='/lightning/r/']", tr)[0];
+      o.__href = a ? a.getAttribute('href') : '';
+      out.push(o);
+    });
+    if (out.length) break;
+  }
+  return out;
+}"""
+
+WON_RX = re.compile(r"gewonnen|closed\s*won|\bwon\b|gebucht|booked", re.I)
+LOST_RX = re.compile(r"verloren|lost", re.I)
+
+
+def _col(row, rx):
+    return next((v for k, v in row.items() if not k.startswith("__") and re.search(rx, k, re.I) and v), "")
+
+
+def read_related(ctx, url, rel):
+    """Verwandte Liste eines Accounts (z. B. 'Opportunities', 'Contacts'): Zeilen als {Spaltenüberschrift: Text}."""
+    m = re.search(r"/r/(?:Account/)?([A-Za-z0-9]{15,18})", url)
+    if not m:
+        return []
+    page = ctx.new_page()
+    try:
+        page.goto(f"{sf.sf_url()}/lightning/r/Account/{m.group(1)}/related/{rel}/view")
+        if sf.is_login_url(page.url):
+            raise sf.NeedLogin("Sitzung abgelaufen.")
+        try:
+            page.wait_for_selector("table[role='grid'] tbody tr", timeout=15_000)
+        except Exception:
+            pass
+        page.wait_for_timeout(1500)
+        return page.evaluate(RELATED_JS) or []
+    finally:
+        page.close()
+
+
+def read_extras(ctx, url, opps_n=None, kontakte_n=None):
+    """Opportunities (Name, Phase, Betrag, Abschluss, gebucht?) und Kontakte (Name, Funktion, Telefon, E-Mail) eines Accounts."""
+    out = {"opps": [], "kontakte": [], "gebucht": None, "spalten": {}}
+    if opps_n is None or opps_n > 0:
+        rows = read_related(ctx, url, "Opportunities")
+        if rows:
+            out["spalten"]["opps"] = [k for k in rows[0] if not k.startswith("__")]
+        for r in rows[:50]:
+            phase = _col(r, r"phase|stage")
+            out["opps"].append({"name": _col(r, r"name"), "phase": phase, "betrag": _col(r, r"betrag|amount|umsatz|volumen"),
+                                "abschluss": _col(r, r"abschluss|close"), "gewonnen": bool(WON_RX.search(phase) and not LOST_RX.search(phase)),
+                                "href": (sf.sf_url() + r["__href"]) if r.get("__href", "").startswith("/") else ""})
+        out["gebucht"] = any(o["gewonnen"] for o in out["opps"]) if out["opps"] else (False if opps_n == 0 else None)
+    if kontakte_n is None or kontakte_n > 0:
+        rows = read_related(ctx, url, "Contacts")
+        if rows:
+            out["spalten"]["kontakte"] = [k for k in rows[0] if not k.startswith("__")]
+        for r in rows[:50]:
+            out["kontakte"].append({"name": _col(r, r"^name|nachname|vollst|kontaktname"), "funktion": _col(r, r"titel|funktion|title|position|rolle|abteilung"),
+                                    "telefon": _col(r, r"telefon|phone|mobil"), "email": _col(r, r"e-?mail")})
+    return out
+
+
 class _Foreign(Exception):
     """Interner Abbruch: Account liegt nicht in Deutschland (spart das langsame Lesen des Verlaufs)."""
 
