@@ -256,7 +256,7 @@ def status_values(page, prefixes, term_tpl, log, city, mode):
     return [all_like[0]] if all_like else opts
 
 
-def list_accounts(prefixes, log, stop, term_tpl="{p}*", city="", status_mode="alle"):
+def list_accounts(prefixes, log, stop, term_tpl="{p}*", city="", status_mode="alle", status_exclude=""):
     """Phase 1. prefixes: z. B. ['704', '705']. Speichert nach jedem PLZ-Anfang. Macht nach Abbruch dort weiter.
     status_mode 'alle': jeden Firmenstatus (Potenzial, Debitor, Non-Debitor, Lead ...) durchsuchen, 'vorgabe': nur Voreinstellung."""
     data = load(ACC_FILE, {"accounts": {}, "done": [], "refined": [], "failed": []})
@@ -268,6 +268,12 @@ def list_accounts(prefixes, log, stop, term_tpl="{p}*", city="", status_mode="al
         try:
             page = ctx.new_page()
             statuses = status_values(page, prefixes, term_tpl, log, city, status_mode)
+            if status_exclude and statuses != [None]:
+                rx = re.compile(status_exclude, re.I)
+                skipped = [x for x in statuses if x and rx.search(x)]
+                statuses = [x for x in statuses if not (x and rx.search(x))]
+                if skipped:
+                    log(f"Firmenstatus wird ausgelassen: {skipped}")
             log(f"Durchsucht werden Firmenstatus: {statuses if statuses != [None] else 'Voreinstellung der Seite'}")
             for st in statuses:
                 kk = lambda pf, st=st: "|".join([x for x in (city.lower(), (st or "").lower()) if x] + [pf])  # Stadt/Status gehören zum Schlüssel

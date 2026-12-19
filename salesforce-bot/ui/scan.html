@@ -20,6 +20,8 @@
       <input type="search" id="sc-city" placeholder="leer = alle Städte">
       <label for="sc-statusmode">Firmenstatus in Schritt 1</label>
       <select id="sc-statusmode"><option value="alle" selected>alle Status durchsuchen (empfohlen)</option><option value="vorgabe">nur Voreinstellung (Potenzial)</option></select>
+      <label for="sc-exclude">Firmenstatus auslassen (Teil des Namens, leer = keinen)</label>
+      <input type="search" id="sc-exclude" value="Konzerndebitor" placeholder="z. B. Konzerndebitor">
       <p class="hint">Mit Stadt kommen keine Auslandsadressen mit ähnlicher PLZ (z. B. Zypern 7040). Standard-PLZ: 700–799 und 880–899. Zu große Bereiche verfeinert der Bot automatisch. Nur 5-stellige PLZ werden übernommen.</p>
       <label class="check"><input type="checkbox" id="sc-auto" checked> danach automatisch Schritt 2 starten (über Nacht)</label>
       <button class="primary" id="sc-list">1. Accounts auflisten</button>
@@ -121,7 +123,7 @@
       return;
     }
   }
-  $("#sc-list").onclick = () => start("/scan/list", { prefixes: $("#sc-prefixes").value.split(/[\s,;]+/).filter(Boolean), city: $("#sc-city").value.trim(), status_mode: $("#sc-statusmode").value, auto_details: $("#sc-auto").checked, max: +$("#sc-max").value || 5000, status: $("#sc-status").value.trim() });
+  $("#sc-list").onclick = () => start("/scan/list", { prefixes: $("#sc-prefixes").value.split(/[\s,;]+/).filter(Boolean), city: $("#sc-city").value.trim(), status_mode: $("#sc-statusmode").value, status_exclude: $("#sc-exclude").value.trim(), auto_details: $("#sc-auto").checked, max: +$("#sc-max").value || 5000, status: $("#sc-status").value.trim() });
   $("#sc-ext").onclick = () => start("/scan/extras", { max: +$("#sc-max").value || 500, only_free: true });
   $("#sc-det").onclick = () => start("/scan/details", { max: +$("#sc-max").value || 500, status: $("#sc-status").value.trim() });
   $("#sc-stop").onclick = async () => { try { await sfcCall("/stop", "POST"); $("#sc-info").textContent = "Stopp angefordert, der Bot speichert und beendet gleich."; } catch (e) { $("#sc-info").textContent = e.message; } };

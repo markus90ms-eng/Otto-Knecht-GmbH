@@ -18,7 +18,7 @@ import scan
 import sf
 
 PORT = 8766
-VERSION = "2026-12-19-52 (bald frei: Filter und frei-ab-Datum)"
+VERSION = "2026-12-21-53 (Firmenstatus auslassen)"
 PAGE = f"http://127.0.0.1:{PORT}/"
 LEADGEN_PAGE = "https://markus90ms-eng.github.io/Leadgenerator/#salesforce"
 UI_DIR = sf.BASE / "ui"
@@ -71,7 +71,7 @@ def run_job(kind, days, headed, liste, leads=None):
     keep_awake(True)
     try:
         if kind == "scan_list":
-            n = scan.list_accounts(leads["prefixes"], log, stop_event, leads.get("term") or "{p}*", leads.get("city", ""), leads.get("status_mode", "alle"))
+            n = scan.list_accounts(leads["prefixes"], log, stop_event, leads.get("term") or "{p}*", leads.get("city", ""), leads.get("status_mode", "alle"), leads.get("status_exclude", ""))
             msg = f"{n} Accounts aufgelistet." + (" (angehalten)" if stop_event.is_set() else "")
             if leads.get("auto") and not stop_event.is_set():
                 log("Schritt 1 fertig. Schritt 2 (Kontaktdaten lesen) startet automatisch ...")
@@ -199,7 +199,8 @@ class Handler(BaseHTTPRequestHandler):
                     city = str(body.get("city") or "").strip()[:60]
                     if not re.fullmatch(r"[\w .\-/()äöüÄÖÜß]*", city):
                         return self._send(400, {"error": "ungültiger Stadtname"})
-                    leads = {"prefixes": prefixes, "term": term if "{p}" in term else "{p}*", "city": city, "status_mode": "vorgabe" if body.get("status_mode") == "vorgabe" else "alle"}
+                    leads = {"prefixes": prefixes, "term": term if "{p}" in term else "{p}*", "city": city, "status_mode": "vorgabe" if body.get("status_mode") == "vorgabe" else "alle", "status_exclude": str(body.get("status_exclude") or "")[:80]}
+                    re.compile(leads["status_exclude"] or ".")
                     if body.get("auto_details"):
                         st = str(body.get("status") or "")[:80]
                         re.compile(st or ".")
