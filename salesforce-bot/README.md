@@ -75,9 +75,8 @@ Für die Nacht: Laptop ans Netz, Deckel offen lassen (oder in den Energieoptione
 
 ## Stand der Gebiete (von Markus gemeldet, 2026-12-19)
 
-- **Schon im Bestand:** 72 (u. a. Tübingen 72076, Nagold 72202), 75, 76, 77 und von 70 nur 704 (vollständig mit Aufteilung bei 70435/70469/70499).
-- **Läuft gerade:** 79.
-- **Noch offen, bitte scannen:** `70` (Rest), `71`, `73`, `74`, `78`, `88`, `89`.
+- **Schon im Bestand:** 72 (u. a. Tübingen 72076, Nagold 72202), 75, 76, 77, 79 (durch am 20.12.2026 um 18:20) und von 70 nur 704 (vollständig mit Aufteilung bei 70435/70469/70499).
+- **Noch offen, bitte scannen:** `78` (als Nächstes), `88`, `89`, `73`, `74`, `70` (Rest), `71`.
 - Nicht im Gebiet: 68, 69 (Mannheim/Heidelberg) und 97.
 - Vor jedem großen Lauf: neu bei Salesforce einloggen (`2_einloggen.bat`), `output/` aus dem alten Ordner mitnehmen.
 - Offene Ideen: Aktualisieren-Knopf pro Account, „Stand älter als X Tage" zuerst neu lesen, Schnellprüfung der PLZ-Anzahlen (nur Trefferzahl vergleichen), Schalter für Angaben in der Spalte „Kontakt", Doppelte/„Vorschau" bei Kontakten entfernen.
