@@ -52,7 +52,7 @@
     </section>
   </aside>
   <main>
-    <div class="toolbar"><div id="summary">Noch keine Daten.</div><div class="actions"><button id="sc-csv">CSV-Export</button></div></div>
+    <div class="toolbar"><div id="summary">Noch keine Daten.</div><div class="actions"><button id="sc-csv">CSV-Export</button> <button id="sc-exp" title="Speichert den ganzen Bestand als Datei in den Ordner output (für den Leadgenerator)">Datei für Leadgenerator speichern</button> <a href="/export/file" download class="sub">als Datei herunterladen</a></div></div>
     <div id="status-msg" hidden></div>
     <div id="sc-warn"></div>
     <details id="sc-plzbox" style="margin:6px 0"><summary><b>Welche PLZ sind schon im Bestand?</b> <span id="sc-plzsum" class="sub"></span></summary><div id="sc-plzlist" class="sub" style="line-height:1.9;margin-top:6px"></div></details>
@@ -125,6 +125,7 @@
   }
   $("#sc-list").onclick = () => start("/scan/list", { prefixes: $("#sc-prefixes").value.split(/[\s,;]+/).filter(Boolean), city: $("#sc-city").value.trim(), status_mode: $("#sc-statusmode").value, status_exclude: $("#sc-exclude").value.trim(), auto_details: $("#sc-auto").checked, max: +$("#sc-max").value || 5000, status: $("#sc-status").value.trim() });
   $("#sc-ext").onclick = () => start("/scan/extras", { max: +$("#sc-max").value || 500, only_free: true });
+  $("#sc-exp").onclick = async () => { try { const d = await sfcCall("/export"); $("#sc-info").textContent = `Gespeichert: ${d.pfad} (${d.anzahl} Accounts, ${d.gelesen} mit Kontaktdaten). Diese Datei in der Firmensuche unter „Salesforce“ laden.`; } catch (e) { $("#sc-info").textContent = "Speichern nicht möglich: " + e.message; } };
   $("#sc-det").onclick = () => start("/scan/details", { max: +$("#sc-max").value || 500, status: $("#sc-status").value.trim() });
   $("#sc-stop").onclick = async () => { try { await sfcCall("/stop", "POST"); $("#sc-info").textContent = "Stopp angefordert, der Bot speichert und beendet gleich."; } catch (e) { $("#sc-info").textContent = e.message; } };
   $("#sc-csv").onclick = () => {

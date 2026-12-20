@@ -15,6 +15,7 @@ import sf
 
 ACC_FILE = sf.OUT / "scan_accounts.json"
 DET_FILE = sf.OUT / "scan_details.json"
+EXPORT_FILE = sf.OUT / "salesforce_bestand.json"  # Datei für den Leadgenerator (bleibt lokal)
 CAP = 50  # Die Trefferseite zeigt (nach bisherigen Tests) höchstens 50 Zeilen: ab dort PLZ-Anfang verfeinern
 RESTART_EVERY = 150  # Browser regelmäßig neu starten (lange Läufe)
 
@@ -494,3 +495,16 @@ def snapshot():
                      "keine_aktivitaet": bool(d) and not d.get("letzter_kontakt") and not d.get("fehler") and (bool(d.get("keine_aktivitaet")) or "0 Zeilen" in (d.get("hinweis") or "")),
                      "fehler": d.get("fehler", "") or d.get("hinweis", "") if not d.get("letzter_kontakt") else "", "owner": d.get("owner", "")})
     return {"rows": rows, "geprueft_plz": data.get("done", []), "anzahl": len(rows), "gelesen": len(det), "capped": data.get("capped", []), "failed": data.get("failed", [])}
+
+
+def write_export():
+    """Schreibt den ganzen Bestand (inkl. Kontaktdaten, Opportunities, Kontakte) in output/salesforce_bestand.json.
+    Diese Datei kann in der Firmensuche (Leadgenerator) geladen werden und wirkt auch, wenn das Programm nicht läuft."""
+    snap = snapshot()
+    data = {"format": "salesforce-bestand", "version": 1, "exportiert": datetime.now().isoformat(timespec="seconds"),
+            "anzahl": snap["anzahl"], "gelesen": snap["gelesen"], "rows": snap["rows"]}
+    sf.OUT.mkdir(exist_ok=True)
+    tmp = EXPORT_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(EXPORT_FILE)
+    return {"pfad": str(EXPORT_FILE.resolve()), "anzahl": snap["anzahl"], "gelesen": snap["gelesen"], "exportiert": data["exportiert"]}
