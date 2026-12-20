@@ -18,7 +18,7 @@ import scan
 import sf
 
 PORT = 8766
-VERSION = "2026-12-22-55 (Datei für den Leadgenerator)"
+VERSION = "2026-12-22-56 (Datei nur auf Knopfdruck)"
 PAGE = f"http://127.0.0.1:{PORT}/"
 LEADGEN_PAGE = "https://markus90ms-eng.github.io/Leadgenerator/#salesforce"
 UI_DIR = sf.BASE / "ui"
@@ -112,11 +112,6 @@ def run_job(kind, days, headed, liste, leads=None):
         log(job["message"])
     finally:
         keep_awake(False)
-        if kind.startswith("scan_"):  # nach jedem Scan-Schritt die Datei für den Leadgenerator aktualisieren
-            try:
-                scan.write_export()
-            except Exception:
-                pass
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -180,17 +175,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, diag)
         if path == "/scan":
             return self._send(200, scan.snapshot())
-        if path == "/export":
-            try:
-                return self._send(200, scan.write_export())
-            except OSError as e:
-                return self._send(500, {"error": str(e)})
-        if path == "/export/file":
-            try:
-                info = scan.write_export()
-                data = scan.EXPORT_FILE.read_bytes()
-            except OSError as e:
-                return self._send(500, {"error": str(e)})
+        if path == "/export/file":  # nur auf Knopfdruck: Datei als Download, nichts wird auf dem Rechner gespeichert
+            data = json.dumps(scan.build_export(), ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Disposition", 'attachment; filename="salesforce_bestand.json"')
